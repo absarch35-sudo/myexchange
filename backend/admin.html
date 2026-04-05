@@ -1,0 +1,151 @@
+<!DOCTYPE html>
+<html>
+<head>
+    <title>Crypto Exchange - Admin Panel</title>
+    <style>
+        * { margin: 0; padding: 0; box-sizing: border-box; }
+        body { font-family: Arial, sans-serif; background: #1a1a2e; color: white; padding: 20px; }
+        .container { max-width: 1400px; margin: auto; }
+        h1 { text-align: center; margin-bottom: 30px; color: #00d4ff; }
+        .card { background: #16213e; border-radius: 10px; padding: 20px; margin-bottom: 20px; }
+        .card h2 { margin-bottom: 15px; color: #00d4ff; }
+        input, select, button { padding: 10px; margin: 5px; border-radius: 5px; border: none; }
+        input { background: #0f3460; color: white; }
+        button { background: #00d4ff; color: #1a1a2e; cursor: pointer; font-weight: bold; }
+        button:hover { background: #00b4d8; }
+        table { width: 100%; border-collapse: collapse; margin-top: 10px; }
+        th, td { border: 1px solid #0f3460; padding: 10px; text-align: left; }
+        th { background: #0f3460; }
+        .success { color: #00ff88; }
+        .error { color: #ff4444; }
+        .login-box { max-width: 400px; margin: 100px auto; }
+    </style>
+</head>
+<body>
+<div class="container">
+    <h1>🏦 Crypto Exchange - Admin Panel</h1>
+    
+    <!-- Login Section -->
+    <div id="loginSection" class="card login-box">
+        <h2>Admin Login</h2>
+        <input type="text" id="username" placeholder="Username"><br>
+        <input type="password" id="password" placeholder="Password"><br>
+        <button onclick="login()">Login</button>
+        <div id="loginMsg"></div>
+    </div>
+
+    <!-- Admin Panel (hidden until login) -->
+    <div id="adminSection" style="display:none;">
+        
+        <!-- Users List -->
+        <div class="card">
+            <h2>📋 All Users</h2>
+            <button onclick="loadUsers()">Refresh Users</button>
+            <div id="usersTable"></div>
+        </div>
+
+        <!-- Update Balance -->
+        <div class="card">
+            <h2>💰 Update User Balance</h2>
+            <input type="text" id="balUser" placeholder="Username">
+            <input type="number" id="balAmount" placeholder="Amount">
+            <button onclick="updateBalance()">Update Balance</button>
+            <div id="balMsg"></div>
+        </div>
+
+        <!-- Trade Control -->
+        <div class="card">
+            <h2>📈 Trade Control</h2>
+            <p>Current BTC Price: $<span id="btcPrice">50000</span></p>
+            <input type="number" id="newPrice" placeholder="New BTC Price">
+            <button onclick="updatePrice()">Update Price</button>
+            <div id="priceMsg"></div>
+        </div>
+
+        <!-- Customer Chat -->
+        <div class="card">
+            <h2>💬 Customer Support Chat</h2>
+            <div id="chatMessages" style="height:200px; overflow-y:auto; background:#0f3460; padding:10px; border-radius:5px;"></div>
+            <input type="text" id="replyMsg" placeholder="Type reply...">
+            <button onclick="sendReply()">Send Reply</button>
+        </div>
+    </div>
+</div>
+
+<script>
+    let token = '';
+
+    async function login() {
+        const username = document.getElementById('username').value;
+        const password = document.getElementById('password').value;
+        
+        const res = await fetch('/api/login', {
+            method: 'POST',
+            headers: { 'Content-Type': 'application/json' },
+            body: JSON.stringify({ username, password })
+        });
+        
+        const data = await res.json();
+        if (data.success && data.role === 'admin') {
+            token = data.token;
+            document.getElementById('loginSection').style.display = 'none';
+            document.getElementById('adminSection').style.display = 'block';
+            loadUsers();
+        } else {
+            document.getElementById('loginMsg').innerHTML = '<span class="error">❌ Invalid credentials</span>';
+        }
+    }
+
+    async function loadUsers() {
+        const res = await fetch('/api/users', {
+            headers: { 'Authorization': `Bearer ${token}` }
+        });
+        const users = await res.json();
+        
+        let html = '<table><tr><th>Username</th><th>Email</th><th>Role</th><th>Balance</th><th>Status</th></tr>';
+        users.forEach(u => {
+            html += `<tr>
+                        <td>${u.username}</td>
+                        <td>${u.email}</td>
+                        <td>${u.role}</td>
+                        <td>$${u.balance}</td>
+                        <td>${u.isActive ? '✅ Active' : '❌ Blocked'}</td>
+                     </tr>`;
+        });
+        html += '</table>';
+        document.getElementById('usersTable').innerHTML = html;
+    }
+
+    async function updateBalance() {
+        const username = document.getElementById('balUser').value;
+        const amount = document.getElementById('balAmount').value;
+        
+        const res = await fetch('/api/users/balance', {
+            method: 'POST',
+            headers: { 'Content-Type': 'application/json', 'Authorization': `Bearer ${token}` },
+            body: JSON.stringify({ username, amount: parseInt(amount) })
+        });
+        
+        const data = await res.json();
+        document.getElementById('balMsg').innerHTML = '<span class="success">✅ ' + data.message + '</span>';
+        loadUsers();
+    }
+
+    async function updatePrice() {
+        const newPrice = document.getElementById('newPrice').value;
+        document.getElementById('btcPrice').innerText = newPrice;
+        document.getElementById('priceMsg').innerHTML = '<span class="success">✅ Price updated to $' + newPrice + '</span>';
+    }
+
+    function sendReply() {
+        const reply = document.getElementById('replyMsg').value;
+        if(reply) {
+            const chatDiv = document.getElementById('chatMessages');
+            chatDiv.innerHTML += '<div><strong>Admin:</strong> ' + reply + '</div>';
+            document.getElementById('replyMsg').value = '';
+            chatDiv.scrollTop = chatDiv.scrollHeight;
+        }
+    }
+</script>
+</body>
+</html>
